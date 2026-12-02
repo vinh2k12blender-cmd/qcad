@@ -1,0 +1,50 @@
+name: Build QCAD Windows x64 (Qt 5.15)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ master ]
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout QCAD source
+        uses: actions/checkout@v4
+
+      - name: Install Qt 5.15.2
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '5.15.2'
+          host: 'windows'
+          target: 'desktop'
+          arch: 'win64_msvc2019_64'
+          modules: 'qtscript qttools'
+
+      - name: Setup MSVC x64 Environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build QCAD with qmake and jom
+        run: |
+          qmake -r CONFIG+=release
+          jom -j%NUMBER_OF_PROCESSORS%
+
+      - name: Package Application (windeployqt)
+        run: |
+          mkdir QCAD-Community-Win64
+          xcopy /E /I /Y release\* QCAD-Community-Win64\
+          xcopy /E /I /Y scripts QCAD-Community-Win64\scripts\
+          xcopy /E /I /Y patterns QCAD-Community-Win64\patterns\
+          xcopy /E /I /Y linetypes QCAD-Community-Win64\linetypes\
+          xcopy /E /I /Y fonts QCAD-Community-Win64\fonts\
+          xcopy /E /I /Y ts QCAD-Community-Win64\ts\
+          windeployqt --release --no-translations QCAD-Community-Win64\qcad.exe
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QCAD-Community-Win64
+          path: QCAD-Community-Win64/
